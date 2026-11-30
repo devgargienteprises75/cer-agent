@@ -1,9 +1,12 @@
 import express from 'express'
 import multer from 'multer'
+import cors from 'cors'
+import config from './config/config.js'
 import router from './routes/audio.routes.js';
 import authRouter from './routes/auth.routes.js';
 
 const app = express();
+app.use(cors({ origin: config.FRONTEND_ORIGIN, credentials: true }))
 app.use(express.json())
 
 app.use("/api/audio", router)

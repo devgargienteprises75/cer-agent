@@ -8,8 +8,6 @@ export function attachTranscriptionWebSocket(server) {
   const wss = new WebSocketServer({ server })
 
   wss.on('connection', async (clientWs) => {
-    console.log('Transcription client connected')
-
     let dgConnection
     let keepAliveInterval
 
@@ -35,7 +33,6 @@ export function attachTranscriptionWebSocket(server) {
         const transcript = data.channel?.alternatives?.[0]?.transcript
 
         if (transcript) {
-          console.log(`[FINAL] ${transcript}`)
           clientWs.send(JSON.stringify({ text: transcript, isFinal: data.is_final }))
         }
       })
@@ -60,7 +57,6 @@ export function attachTranscriptionWebSocket(server) {
         return
       }
 
-      console.log('Connected to Deepgram WebSocket')
       keepAliveInterval = setInterval(() => {
         if (dgConnection.readyState !== WebSocket.OPEN) return
         try {
@@ -70,7 +66,6 @@ export function attachTranscriptionWebSocket(server) {
         }
       }, 8000)
 
-      let audioChunkCount = 0
       clientWs.on('message', (audioChunk, isBinary) => {
         if (!isBinary) {
           console.warn('Ignoring a non-binary message from the transcription client')
@@ -82,10 +77,6 @@ export function attachTranscriptionWebSocket(server) {
         }
         try {
           dgConnection.sendMedia(audioChunk)
-          audioChunkCount += 1
-          if (audioChunkCount === 1) {
-            console.log(`First PCM audio chunk sent to Deepgram (${audioChunk.byteLength} bytes)`)
-          }
         } catch (error) {
           // The connection can close between checking readyState and sending.
           console.warn('Could not forward audio to Deepgram:', error.message)
@@ -93,7 +84,6 @@ export function attachTranscriptionWebSocket(server) {
       })
 
       clientWs.on('close', () => {
-        console.log('Transcription client disconnected')
         clearInterval(keepAliveInterval)
         dgConnection.close()
       })

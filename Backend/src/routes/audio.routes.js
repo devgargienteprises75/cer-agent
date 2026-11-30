@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import multer from 'multer';
 import { uploadDataController } from '../controllers/audio.controller.js';
+import { requireFloorAuth } from '../controllers/auth.controller.js';
 
 const router = Router()
 
@@ -19,6 +20,6 @@ const upload = multer({
     }
 })
 
-router.post("/upload-data", upload.single('image'), uploadDataController)
+router.post("/upload-data", requireFloorAuth, upload.single('image'), uploadDataController)
 
 export default router;
