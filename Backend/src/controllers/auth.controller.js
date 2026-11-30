@@ -7,6 +7,19 @@ import floorAccountModel from '../models/auth.model.js'
 const scrypt = promisify(nodeScrypt)
 const passwordKeyLength = 64
 const scryptOptions = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }
+const authCookieName = 'floor_auth'
+const authCookieOptions = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/'
+}
+
+function getAuthCookie(req) {
+    const cookieHeader = req.headers.cookie ?? ''
+    const cookiePart = cookieHeader.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${authCookieName}=`))
+    return cookiePart ? cookiePart.slice(authCookieName.length + 1) : null
+}
 
 async function hashPassword(password) {
     const salt = randomBytes(16)
@@ -105,10 +118,54 @@ export async function loginFloorController(req, res) {
             { subject: account.id, expiresIn: '12h' }
         )
 
+        res.cookie(authCookieName, token, { ...authCookieOptions, maxAge: 12 * 60 * 60 * 1000 })
         return res.status(200).json({ message: 'Login successful', account: safeAccount })
     } catch (error) {
         console.error('Floor login failed:', error.message)
         return res.status(500).json({ message: 'Could not log in' })
+    }
+}
+
+export async function getFloorSessionController(req, res) {
+    try {
+        const account = await floorAccountModel.findById(req.floorAuth.sub)
+        if (!account) {
+            res.clearCookie(authCookieName, authCookieOptions)
+            return res.status(401).json({ message: 'Floor session is no longer valid' })
+        }
+
+        return res.status(200).json({ account: publicAccount(account) })
+    } catch (error) {
+        console.error('Could not load floor session:', error.message)
+        return res.status(500).json({ message: 'Could not load floor session' })
+    }
+}
+
+export function logoutFloorController(req, res) {
+    res.clearCookie(authCookieName, authCookieOptions)
+    return res.status(200).json({ message: 'Logged out' })
+}
+
+export function requireFloorAuth(req, res, next) {
+    if (!config.JWT_SECRET) {
+        return res.status(503).json({ message: 'JWT_SECRET is not configured on the server' })
+    }
+
+    const token = getAuthCookie(req)
+    if (!token) {
+        return res.status(401).json({ message: 'Sign in is required' })
+    }
+
+    try {
+        const payload = jwt.verify(token, config.JWT_SECRET)
+        if (payload.role !== 'floor' || !payload.sub) {
+            return res.status(401).json({ message: 'Invalid floor session' })
+        }
+
+        req.floorAuth = payload
+        return next()
+    } catch {
+        return res.status(401).json({ message: 'Floor session expired or invalid' })
     }
 }
 
