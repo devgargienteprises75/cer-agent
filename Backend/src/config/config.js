@@ -1,5 +1,9 @@
 import 'dotenv/config'
 
+const frontendOrigin = (process.env.FRONTEND_ORIGIN || 'http://localhost:5173')
+    .trim()
+    .replace(/\/+$/, '')
+
 if(!process.env.MONGO_URI){
     console.error('MONGO_URI is not defined in environment variable');
 }
@@ -23,7 +27,7 @@ const config = {
     GOOGLE_OAUTH_REFRESH_TOKEN: process.env.GOOGLE_OAUTH_REFRESH_TOKEN,
     JWT_SECRET: process.env.JWT_SECRET,
     ADMIN_REGISTRATION_KEY: process.env.ADMIN_REGISTRATION_KEY,
-    FRONTEND_ORIGIN: process.env.FRONTEND_ORIGIN || 'http://localhost:5173'
+    FRONTEND_ORIGIN: frontendOrigin
 }
 
 export default config;
