@@ -1,11 +1,13 @@
 import express from 'express'
 import multer from 'multer'
 import router from './routes/audio.routes.js';
+import authRouter from './routes/auth.routes.js';
 
 const app = express();
 app.use(express.json())
 
 app.use("/api/audio", router)
+app.use("/api/auth", authRouter)
 
 app.get("/api/healthz", (req, res) => {
     res.status(200). json({
