@@ -90,6 +90,74 @@ export async function registerFloorController(req, res) {
     }
 }
 
+function parseAdminFloorParam(floorParam) {
+    const floor = Number(floorParam)
+    return Number.isInteger(floor) && [-1, 0, 1, 2, 3].includes(floor) ? floor : null
+}
+
+export async function getFloorForAdminController(req, res) {
+    const floor = parseAdminFloorParam(req.params.floor)
+    if (floor === null) {
+        return res.status(400).json({ message: 'floor must be one of -1, 0, 1, 2, or 3' })
+    }
+
+    try {
+        const account = await floorAccountModel.findOne({ floor })
+        if (!account) return res.status(404).json({ message: 'Floor account not found' })
+        return res.status(200).json({ account: publicAccount(account) })
+    } catch (error) {
+        console.error('Could not load floor for admin:', error.message)
+        return res.status(500).json({ message: 'Could not load floor account' })
+    }
+}
+
+export async function editFloorController(req, res) {
+    const floor = parseAdminFloorParam(req.params.floor)
+    const body = req.body ?? {}
+    const hasStaffList = Object.hasOwn(body, 'staffList')
+    const hasPassword = Object.hasOwn(body, 'password')
+
+    if (floor === null) {
+        return res.status(400).json({ message: 'floor must be one of -1, 0, 1, 2, or 3' })
+    }
+    if (!hasStaffList && !hasPassword) {
+        return res.status(400).json({ message: 'Provide staffList, a new password, or both' })
+    }
+    if (Object.keys(body).some((key) => !['staffList', 'password'].includes(key))) {
+        return res.status(400).json({ message: 'Only staffList and password can be updated' })
+    }
+    if (hasStaffList && (!Array.isArray(body.staffList) || body.staffList.length > 100 || body.staffList.some((name) => typeof name !== 'string' || !name.trim()))) {
+        return res.status(400).json({ message: 'staffList must be an array of up to 100 non-empty names' })
+    }
+    if (hasPassword && (typeof body.password !== 'string' || body.password.length < 8)) {
+        return res.status(400).json({ message: 'password must be at least 8 characters long' })
+    }
+
+    try {
+        const account = await floorAccountModel.findOne({ floor }).select('+passwordHash')
+        if (!account) return res.status(404).json({ message: 'Floor account not found' })
+
+        if (hasStaffList) {
+            account.staffList = [...new Set(body.staffList.map((name) => name.trim()))]
+        }
+        if (hasPassword) {
+            account.passwordHash = await hashPassword(body.password)
+        }
+
+        await account.save()
+        return res.status(200).json({
+            message: 'Floor account updated',
+            account: publicAccount(account)
+        })
+    } catch (error) {
+        if (error.name === 'ValidationError' || error.name === 'CastError') {
+            return res.status(400).json({ message: error.message })
+        }
+        console.error('Floor update failed:', error.message)
+        return res.status(500).json({ message: 'Could not update floor account' })
+    }
+}
+
 export async function loginFloorController(req, res) {
     const { emailId, password } = req.body ?? {}
     const normalizedEmail = typeof emailId === 'string' ? emailId.trim().toLowerCase() : ''

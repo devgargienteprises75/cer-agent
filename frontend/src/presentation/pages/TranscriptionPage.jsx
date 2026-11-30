@@ -185,7 +185,6 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
                   type="file"
                   accept={imageTypes}
                   onChange={(event) => setImage(event.target.files?.[0] ?? null)}
-                  required
                 />
                 <span className="field-hint">JPEG, PNG, WebP, or GIF · up to 10 MB</span>
               </div>
