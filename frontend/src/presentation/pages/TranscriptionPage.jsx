@@ -79,7 +79,7 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#home" aria-label="Vox home"><span className="brand-mark"><Icon name="wave" size={19} /></span><span>vox<span className="brand-dot">.</span></span></a>
+        <a className="brand" href="#home" aria-label="Vox home"><span className="brand-mark"><Icon name="wave" size={19} /></span><span>GGS<span className="brand-dot">.</span></span></a>
         <div className="topbar-meta">
           <span className="topbar-label">FLOOR ENTRY</span>
           {account && <span className="floor-account-tag">Floor {account.floor}</span>}
@@ -90,7 +90,6 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
       <main className="workspace entry-workspace" id="home">
         <section className="intro">
           <div className="eyebrow"><span className="eyebrow-line" /> CUSTOMER EXIT RECORD</div>
-          <h1>Capture the reason.<br /><span>Keep the insight.</span></h1>
           <p>Choose a product and salesperson, then describe the visit in a few words.</p>
         </section>
 
@@ -202,8 +201,6 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
           </button>
         </form>
       </main>
-
-      <footer className="page-footer"><span>Made for the moments worth remembering.</span><span className="footer-language">FLOOR {account?.floor ?? ''}</span></footer>
     </div>
   )
 }
