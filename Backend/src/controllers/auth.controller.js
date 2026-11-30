@@ -8,10 +8,11 @@ const scrypt = promisify(nodeScrypt)
 const passwordKeyLength = 64
 const scryptOptions = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }
 const authCookieName = 'floor_auth'
+const isProduction = process.env.NODE_ENV === 'production'
 const authCookieOptions = {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    secure: isProduction,
+    sameSite: isProduction ? 'none' : 'lax',
     path: '/'
 }
 
