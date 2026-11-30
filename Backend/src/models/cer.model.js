@@ -2,8 +2,8 @@ import mongoose from 'mongoose'
 
 const cerSchema = new mongoose.Schema({
     date: {
-        type: Date,
-        default: Date.now
+        type: String,
+        default: Date.now()
     },
     floor: {
         type: Number,

@@ -20,8 +20,7 @@ const config = {
     GOOGLE_OAUTH_CLIENT_SECRET: process.env.GOOGLE_OAUTH_CLIENT_SECRET,
     GOOGLE_OAUTH_REFRESH_TOKEN: process.env.GOOGLE_OAUTH_REFRESH_TOKEN,
     JWT_SECRET: process.env.JWT_SECRET,
-    ADMIN_REGISTRATION_KEY: process.env.ADMIN_REGISTRATION_KEY,
-    FRONTEND_ORIGIN: process.env.FRONTEND_ORIGIN || 'http://localhost:5173'
+    ADMIN_REGISTRATION_KEY: process.env.ADMIN_REGISTRATION_KEY
 }
 
 export default config;

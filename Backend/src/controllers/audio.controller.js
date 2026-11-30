@@ -1,7 +1,6 @@
-import cerModel from '../models/cer.model.js'
-import floorAccountModel from '../models/auth.model.js'
-import decideCat from '../service/ai.service.js'
-import { deleteImage, uploadImage } from '../service/saveImages.js'
+import cerModel from "../models/cer.model.js";
+import decideCat from "../service/ai.service.js";
+import { deleteImage, uploadImage } from "../service/saveImages.js";
 
 export async function uploadDataController(req, res) {
     const formFields = req.body ?? {}
@@ -15,63 +14,57 @@ export async function uploadDataController(req, res) {
         } catch {
             return res.status(400).json({ message: 'The "data" form field must contain valid JSON' })
         }
+
         if (!jsonFields || typeof jsonFields !== 'object' || Array.isArray(jsonFields)) {
             return res.status(400).json({ message: 'The "data" form field must contain a JSON object' })
         }
     }
 
     const fields = { ...jsonFields, ...formFields }
-    const { isNewProduct, productCode, productName, salesPersonName, description } = fields
-    const newProduct = isNewProduct === true || isNewProduct === 'true'
+    const {
+        floor,
+        isNewProduct,
+        productCode,
+        productName,
+        salesPersonName,
+        description,
+    } = fields
 
-    if (isNewProduct !== true && isNewProduct !== false && isNewProduct !== 'true' && isNewProduct !== 'false') {
-        return res.status(400).json({ message: 'isNewProduct must be true or false' })
+    if (!req.file) {
+        return res.status(400).json({ message: 'An image file is required in the "image" field' })
     }
-    if (newProduct && (typeof productName !== 'string' || !productName.trim())) {
-        return res.status(400).json({ message: 'productName is required for a new product' })
+    const parsedFloor = Number(floor)
+    if (![-1, 0, 1, 2, 3].includes(parsedFloor) || !Number.isInteger(parsedFloor)) {
+        return res.status(400).json({ message: 'floor must be one of -1, 0, 1, 2, or 3' })
     }
-    if (!newProduct && (typeof productCode !== 'string' || !productCode.trim())) {
-        return res.status(400).json({ message: 'productCode is required for an existing product' })
-    }
-    if (typeof salesPersonName !== 'string' || !salesPersonName.trim() || typeof description !== 'string' || !description.trim()) {
+    if (!salesPersonName?.trim() || !description?.trim()) {
         return res.status(400).json({ message: 'salesPersonName and description are required' })
-    }
-    if (newProduct && !req.file) {
-        return res.status(400).json({ message: 'An image is required for a new product' })
     }
 
     let driveFile
     let stage = 'category'
     try {
-        const floorAccount = await floorAccountModel.findById(req.floorAuth.sub)
-        if (!floorAccount) {
-            return res.status(401).json({ message: 'Floor account no longer exists; sign in again' })
-        }
-        if (!floorAccount.staffList.includes(salesPersonName.trim())) {
-            return res.status(400).json({ message: 'salesPersonName must be selected from this floor\'s staff list' })
-        }
-
-        const category = await decideCat({ description: description.trim() })
-        if (newProduct) {
-            stage = 'google_drive_upload'
-            driveFile = await uploadImage(req.file)
-        }
+        const category = await decideCat({ description })
+        stage = 'google_drive_upload'
+        driveFile = await uploadImage(req.file)
 
         stage = 'database_save'
         const data = await cerModel.create({
-            date: new Date(),
-            floor: floorAccount.floor,
-            isNewProduct: newProduct,
-            productCode: newProduct ? undefined : productCode.trim(),
-            productName: newProduct ? productName.trim() : undefined,
-            salesPersonName: salesPersonName.trim(),
+            floor: parsedFloor,
+            isNewProduct,
+            productCode,
+            productName,
+            salesPersonName,
             exitCategory: category.content,
-            description: description.trim(),
-            imageUrl: driveFile?.url,
-            imageDriveFileId: driveFile?.id
+            description,
+            imageUrl: driveFile.url,
+            imageDriveFileId: driveFile.id
         })
 
-        return res.status(201).json({ message: 'Data saved successfully', data })
+        return res.status(201).json({
+            message: 'Data saved successfully',
+            data
+        })
     } catch (error) {
         if (driveFile?.id) {
             try {
@@ -90,7 +83,7 @@ export async function uploadDataController(req, res) {
         return res.status(stage === 'google_drive_upload' ? 502 : 500).json({
             message: stage === 'google_drive_upload'
                 ? 'Google Drive rejected the image upload'
-                : 'Could not save the record',
+                : 'Could not save the record and image',
             details
         })
     }
