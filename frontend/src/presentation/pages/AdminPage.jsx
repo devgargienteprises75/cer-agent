@@ -167,7 +167,7 @@ export default function AdminPage() {
       <header className="topbar">
         <a className="brand" href="/" aria-label="Vox home">
           <span className="brand-mark"><Icon name="wave" size={19} /></span>
-          <span>vox<span className="brand-dot">.</span></span>
+          <span>GGS<span className="brand-dot">.</span></span>
         </a>
         <div className="topbar-meta">
           <span className="topbar-label">ADMINISTRATION</span>

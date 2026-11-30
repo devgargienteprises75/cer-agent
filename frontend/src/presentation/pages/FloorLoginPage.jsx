@@ -30,7 +30,7 @@ export default function FloorLoginPage({ onLogin }) {
       <header className="topbar">
         <a className="brand" href="#login" aria-label="Vox home">
           <span className="brand-mark"><Icon name="wave" size={19} /></span>
-          <span>vox<span className="brand-dot">.</span></span>
+          <span>GGS<span className="brand-dot">.</span></span>
         </a>
         <span className="topbar-label">FLOOR STAFF ACCESS</span>
       </header>
