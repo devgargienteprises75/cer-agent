@@ -10,6 +10,8 @@ export function attachTranscriptionWebSocket(server) {
   wss.on('connection', async (clientWs) => {
     let dgConnection
     let keepAliveInterval
+    let finalizeTimer
+    let finalizationPending = false
 
     try {
       dgConnection = await deepgram.listen.v1.connect({
@@ -33,7 +35,15 @@ export function attachTranscriptionWebSocket(server) {
         const transcript = data.channel?.alternatives?.[0]?.transcript
 
         if (transcript) {
-          clientWs.send(JSON.stringify({ text: transcript, isFinal: data.is_final }))
+          clientWs.send(JSON.stringify({ text: transcript, isFinal: data.is_final || data.from_finalize }))
+        }
+
+        if (finalizationPending && data.from_finalize) {
+          finalizationPending = false
+          clearTimeout(finalizeTimer)
+          if (clientWs.readyState === WebSocket.OPEN) {
+            clientWs.send(JSON.stringify({ type: 'finalized' }))
+          }
         }
       })
 
@@ -68,7 +78,26 @@ export function attachTranscriptionWebSocket(server) {
 
       clientWs.on('message', (audioChunk, isBinary) => {
         if (!isBinary) {
-          console.warn('Ignoring a non-binary message from the transcription client')
+          try {
+            const control = JSON.parse(audioChunk.toString())
+            if (control.type !== 'finalize' || finalizationPending || dgConnection.readyState !== WebSocket.OPEN) return
+
+            finalizationPending = true
+            dgConnection.sendFinalize({ type: 'Finalize' })
+            finalizeTimer = setTimeout(() => {
+              finalizationPending = false
+              if (clientWs.readyState === WebSocket.OPEN) {
+                clientWs.send(JSON.stringify({ type: 'finalized', timedOut: true }))
+              }
+              dgConnection.close()
+            }, 2500)
+          } catch (error) {
+            console.warn('Could not finalize transcription:', error.message)
+            finalizationPending = false
+            if (clientWs.readyState === WebSocket.OPEN) {
+              clientWs.send(JSON.stringify({ type: 'finalized', timedOut: true }))
+            }
+          }
           return
         }
         if (dgConnection.readyState !== WebSocket.OPEN) {
@@ -85,11 +114,13 @@ export function attachTranscriptionWebSocket(server) {
 
       clientWs.on('close', () => {
         clearInterval(keepAliveInterval)
+        clearTimeout(finalizeTimer)
         dgConnection.close()
       })
     } catch (error) {
       console.error('Could not start Deepgram transcription:', error)
       clearInterval(keepAliveInterval)
+      clearTimeout(finalizeTimer)
       dgConnection?.close()
       if (clientWs.readyState === WebSocket.OPEN) clientWs.close(1011, 'Could not start transcription')
     }

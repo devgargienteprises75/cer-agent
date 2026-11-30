@@ -2,7 +2,8 @@ import cerModel from '../models/cer.model.js'
 import floorAccountModel from '../models/auth.model.js'
 import decideCat from '../service/ai.service.js'
 import { deleteImage, uploadImage } from '../service/saveImages.js'
-import { useLiveTranscription } from '../../../frontend/src/application/useLiveTranscription.js'
+import { appendCerDataToSheet } from '../service/sheet.js'
+import config from '../config/config.js'
 
 export async function uploadDataController(req, res) {
     const formFields = req.body ?? {}
@@ -40,6 +41,9 @@ export async function uploadDataController(req, res) {
     if (newProduct && !req.file) {
         return res.status(400).json({ message: 'An image is required for a new product' })
     }
+    if (!config.GOOGLE_SHEET_ID) {
+        return res.status(503).json({ message: 'Google Sheets is not configured: set GOOGLE_SHEET_ID on the backend' })
+    }
 
     let driveFile
     let stage = 'category'
@@ -76,7 +80,21 @@ export async function uploadDataController(req, res) {
             imageDriveFileId: driveFile?.id
         })
 
-        return res.status(201).json({ message: 'Data saved successfully', data })
+        try {
+            await appendCerDataToSheet(data)
+        } catch (sheetError) {
+            const details = sheetError.response?.data?.error?.message || sheetError.message
+            console.error('Database save succeeded but Google Sheets append failed:', details)
+            return res.status(502).json({
+                message: 'Entry was saved in the database, but Google Sheets append failed. Do not submit this entry again.',
+                databaseSaved: true,
+                sheetSaved: false,
+                data,
+                details
+            })
+        }
+
+        return res.status(201).json({ message: 'Data saved successfully', sheetSaved: true, data })
     } catch (error) {
         if (driveFile?.id) {
             try {

@@ -13,11 +13,17 @@ export function useLiveTranscription({ createSocket, audio }) {
   const stopAudioRef = useRef(null)
   const timerRef = useRef(null)
   const noticeTimerRef = useRef(null)
+  const finalizeTimerRef = useRef(null)
   const mountedRef = useRef(true)
+  const finalizingRef = useRef(false)
+  const finalTranscriptRef = useRef('')
+  const interimTranscriptRef = useRef('')
 
   const transcript = combineTranscript(finalTranscript, interimTranscript)
   
-  const stopCapture = useCallback((message = 'Recording stopped') => {
+  const stopCapture = useCallback((message = 'Recording stopped', shouldFinalize = true) => {
+    if (finalizingRef.current) return
+
     clearInterval(timerRef.current)
     timerRef.current = null
     stopAudioRef.current?.()
@@ -27,14 +33,46 @@ export function useLiveTranscription({ createSocket, audio }) {
     streamRef.current = null
 
     const socket = socketRef.current
-    socketRef.current = null
-    if (socket && socket.readyState < WebSocket.CLOSING) socket.close()
-
-    if (mountedRef.current) {
-      setPhase('idle')
+    if (!shouldFinalize || !socket || socket.readyState !== WebSocket.OPEN) {
+      const partial = interimTranscriptRef.current
+      if (partial) {
+        finalTranscriptRef.current = appendTranscript(finalTranscriptRef.current, partial)
+        setFinalTranscript(finalTranscriptRef.current)
+      }
+      interimTranscriptRef.current = ''
       setInterimTranscript('')
-      setNotice(message)
+      socketRef.current = null
+      if (socket && socket.readyState < WebSocket.CLOSING) socket.close()
+      if (mountedRef.current) {
+        setPhase('idle')
+        setNotice(message)
+      }
+      return
     }
+
+    finalizingRef.current = true
+    setPhase('finalizing')
+    setNotice('Finishing the transcript…')
+    socket.send(JSON.stringify({ type: 'finalize' }))
+
+    // Keep any unconfirmed words if Deepgram does not return a final result.
+    finalizeTimerRef.current = setTimeout(() => {
+      finalizeTimerRef.current = null
+      const partial = interimTranscriptRef.current
+      if (partial) {
+        finalTranscriptRef.current = appendTranscript(finalTranscriptRef.current, partial)
+        setFinalTranscript(finalTranscriptRef.current)
+      }
+      interimTranscriptRef.current = ''
+      setInterimTranscript('')
+      finalizingRef.current = false
+      socketRef.current = null
+      if (socket.readyState < WebSocket.CLOSING) socket.close()
+      if (mountedRef.current) {
+        setPhase('idle')
+        setNotice('Recording stopped. The latest transcript was kept as a partial result.')
+      }
+    }, 3500)
   }, [])
 
   const startCapture = useCallback(async () => {
@@ -75,30 +113,62 @@ export function useLiveTranscription({ createSocket, audio }) {
 
       socket.onmessage = (event) => {
         try {
-          const { text, isFinal } = JSON.parse(event.data)
+          const message = JSON.parse(event.data)
+          if (message.type === 'finalized') {
+            clearTimeout(finalizeTimerRef.current)
+            finalizeTimerRef.current = null
+
+            if (message.timedOut) {
+              const partial = interimTranscriptRef.current
+              if (partial) {
+                finalTranscriptRef.current = appendTranscript(finalTranscriptRef.current, partial)
+                setFinalTranscript(finalTranscriptRef.current)
+              }
+            }
+
+            interimTranscriptRef.current = ''
+            setInterimTranscript('')
+            finalizingRef.current = false
+            socketRef.current = null
+            if (socket.readyState < WebSocket.CLOSING) socket.close()
+            setPhase('idle')
+            setNotice(message.timedOut
+              ? 'Recording stopped. The latest transcript was kept as a partial result.'
+              : 'Recording stopped')
+            return
+          }
+
+          const { text, isFinal } = message
           if (!text) return
           if (isFinal) {
-            setFinalTranscript((current) => appendTranscript(current, text))
+            finalTranscriptRef.current = appendTranscript(finalTranscriptRef.current, text)
+            setFinalTranscript(finalTranscriptRef.current)
+            interimTranscriptRef.current = ''
             setInterimTranscript('')
-          } else setInterimTranscript(text)
+          } else {
+            interimTranscriptRef.current = text
+            setInterimTranscript(text)
+          }
         } catch {
           setNotice('Received an unreadable response from the transcription server.')
         }
       }
 
-      socket.onerror = () => stopCapture('Could not connect. Check that the transcription server is running.')
+      socket.onerror = () => stopCapture('Could not connect. Check that the transcription server is running.', false)
       socket.onclose = () => {
-        if (socketRef.current === socket) stopCapture('The transcription server closed the connection.')
+        if (socketRef.current === socket) stopCapture('The transcription server closed the connection.', false)
       }
     } catch (error) {
       console.error('Microphone setup failed:', error)
       stopCapture(error?.name === 'NotAllowedError'
         ? 'Allow microphone access in your browser to start.'
-        : error.message || 'Could not access the microphone.')
+        : error.message || 'Could not access the microphone.', false)
     }
   }, [audio, createSocket, stopCapture])
 
   const clearTranscript = useCallback(() => {
+    finalTranscriptRef.current = ''
+    interimTranscriptRef.current = ''
     setFinalTranscript('')
     setInterimTranscript('')
     setNotice('Transcript cleared.')
@@ -122,6 +192,8 @@ export function useLiveTranscription({ createSocket, audio }) {
       mountedRef.current = false
       clearInterval(timerRef.current)
       clearTimeout(noticeTimerRef.current)
+      clearTimeout(finalizeTimerRef.current)
+      finalizingRef.current = false
       stopAudioRef.current?.()
       streamRef.current?.getTracks().forEach((track) => track.stop())
       if (socketRef.current?.readyState < WebSocket.CLOSING) socketRef.current.close()

@@ -142,7 +142,7 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
 
           <section className={`transcript-card ${phase === 'recording' ? 'is-recording' : ''}`} aria-label="Description recording">
             <div className="card-header">
-              <div className="card-title"><span className={`status-indicator status-${phase}`} /><div><h2>Description</h2><span className="status-label">{phase === 'recording' ? 'Listening now' : phase === 'connecting' ? 'Connecting to microphone' : 'Record a brief reason for the visit'}</span></div></div>
+              <div className="card-title"><span className={`status-indicator status-${phase}`} /><div><h2>Description</h2><span className="status-label">{phase === 'recording' ? 'Listening now' : phase === 'connecting' ? 'Connecting to microphone' : phase === 'finalizing' ? 'Finishing the transcript' : 'Record a brief reason for the visit'}</span></div></div>
               <div className="recording-time"><span className="time-dot" />{formattedTime}</div>
             </div>
 
@@ -156,7 +156,7 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
           <div className="entry-controls">
             {phase === 'recording'
               ? <button className="record-button stop-button" type="button" onClick={() => stopCapture()}><span className="button-icon"><Icon name="stop" size={15} /></span><span>Stop recording</span></button>
-              : <button className="record-button" type="button" onClick={startCapture} disabled={phase === 'connecting'}><span className="button-icon"><Icon name="mic" size={18} /></span><span>{phase === 'connecting' ? 'Connecting…' : 'Record description'}</span></button>}
+              : <button className="record-button" type="button" onClick={startCapture} disabled={phase === 'connecting' || phase === 'finalizing'}><span className="button-icon"><Icon name="mic" size={18} /></span><span>{phase === 'connecting' ? 'Connecting…' : phase === 'finalizing' ? 'Finalizing transcript…' : 'Record description'}</span></button>}
             <span className="secure-note"><span className="secure-check"><Icon name="check" size={11} /></span> Microphone access required</span>
           </div>
 
