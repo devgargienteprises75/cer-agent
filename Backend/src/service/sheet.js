@@ -64,5 +64,22 @@ export async function appendCerDataToSheet(record) {
         requestBody: { values }
     })
 
+    if (!record.isNewProduct) {
+        const appendedRange = response.data.updates?.updatedRange
+        const rangeMatch = appendedRange?.match(/^(.*)!A(\d+):I\d+$/)
+        if (!rangeMatch) {
+            throw new Error(`Could not determine the appended row from Google Sheets response: ${appendedRange || 'missing updatedRange'}`)
+        }
+
+        const [, sheetReference, rowNumber] = rangeMatch
+        const productNameFormula = `=IF(C${rowNumber}="","",VLOOKUP(C${rowNumber},'Item Master'!A:B,2,0))`
+        await sheets.spreadsheets.values.update({
+            spreadsheetId: config.GOOGLE_SHEET_ID,
+            range: `${sheetReference}!D${rowNumber}`,
+            valueInputOption: 'USER_ENTERED',
+            requestBody: { values: [[productNameFormula]] }
+        })
+    }
+
     return response.data
 }
