@@ -37,6 +37,14 @@ const cerSchema = new mongoose.Schema({
         },
         default: ''
     },
+    custName: {
+        type: String,
+        default: ''
+    },
+    custContact: {
+        type: String,
+        default: ''
+    },
     imageUrl: {
         type: String
     },

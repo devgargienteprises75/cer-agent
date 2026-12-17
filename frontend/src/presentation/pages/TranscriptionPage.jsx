@@ -23,6 +23,8 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
   const [isNewProduct, setIsNewProduct] = useState(false)
   const [productCode, setProductCode] = useState('')
   const [productName, setProductName] = useState('')
+  const [custName, setCustName] = useState('')
+  const [custContact, setCustContact] = useState('')
   const [salesPersonName, setSalesPersonName] = useState('')
   const [image, setImage] = useState(null)
   const [saveMessage, setSaveMessage] = useState('')
@@ -50,17 +52,15 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
       setSaveError('Choose a salesperson before saving.')
       return
     }
-    if (isNewProduct && !image) {
-      setSaveError('Choose an image for a new product.')
-      return
-    }
-
     const formData = new FormData()
     formData.append('isNewProduct', String(isNewProduct))
     formData.append(isNewProduct ? 'productName' : 'productCode', (isNewProduct ? productName : productCode).trim())
     if (!isNewProduct) {
       formData.append('salesPersonName', salesPersonName)
       formData.append('description', transcript.trim())
+    } else {
+      formData.append('custName', custName.trim())
+      formData.append('custContact', custContact.trim())
     }
     if (isNewProduct && image) formData.append('image', image)
 
@@ -70,6 +70,8 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
       setSaveMessage(`Entry saved. Exit category: ${result.data.exitCategory}.`)
       setProductCode('')
       setProductName('')
+      setCustName('')
+      setCustContact('')
       setSalesPersonName('')
       setImage(null)
       const imageInput = document.getElementById('product-image')
@@ -96,7 +98,7 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
       <main className="workspace entry-workspace" id="home">
         <section className="intro">
           <div className="eyebrow"><span className="eyebrow-line" /> CUSTOMER EXIT RECORD</div>
-          <p>{isNewProduct ? 'Enter the new product name and upload an image.' : 'Choose a product and salesperson, then describe the visit in a few words.'}</p>
+          <p>{isNewProduct ? 'Enter the new product name, optional customer details, and upload an image.' : 'Choose a product and salesperson, then describe the visit in a few words.'}</p>
         </section>
 
         <form className="entry-form" onSubmit={handleSubmit}>
@@ -183,18 +185,43 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
             </div>}
 
             {isNewProduct && (
-              <div className="form-field image-field">
-                <label className="field-label" htmlFor="product-image">Product image</label>
-                <input
-                  id="product-image"
-                  className="entry-file-input"
-                  type="file"
-                  accept={imageTypes}
-                  required
-                  onChange={(event) => setImage(event.target.files?.[0] ?? null)}
-                />
-                <span className="field-hint">JPEG, PNG, WebP, or GIF · up to 10 MB</span>
-              </div>
+              <>
+                <div className="form-field">
+                  <label className="field-label" htmlFor="customer-name">Customer name</label>
+                  <input
+                    id="customer-name"
+                    className="entry-input"
+                    type="text"
+                    autoComplete="name"
+                    placeholder="Enter customer name"
+                    value={custName}
+                    onChange={(event) => setCustName(event.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label className="field-label" htmlFor="customer-contact">Customer contact</label>
+                  <input
+                    id="customer-contact"
+                    className="entry-input"
+                    type="tel"
+                    autoComplete="tel"
+                    placeholder="Enter customer contact"
+                    value={custContact}
+                    onChange={(event) => setCustContact(event.target.value)}
+                  />
+                </div>
+                <div className="form-field image-field">
+                  <label className="field-label" htmlFor="product-image">Product image</label>
+                  <input
+                    id="product-image"
+                    className="entry-file-input"
+                    type="file"
+                    accept={imageTypes}
+                    onChange={(event) => setImage(event.target.files?.[0] ?? null)}
+                  />
+                  <span className="field-hint">Optional · JPEG, PNG, WebP, or GIF · up to 10 MB</span>
+                </div>
+              </>
             )}
           </section>
 

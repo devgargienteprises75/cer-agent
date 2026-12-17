@@ -21,10 +21,12 @@ export async function uploadDataController(req, res) {
     }
 
     const fields = { ...jsonFields, ...formFields }
-    const { isNewProduct, productCode, productName, salesPersonName, description } = fields
+    const { isNewProduct, productCode, productName, salesPersonName, description, custName, custContact } = fields
     const newProduct = isNewProduct === true || isNewProduct === 'true'
     const salesperson = typeof salesPersonName === 'string' ? salesPersonName.trim() : ''
     const descriptionText = typeof description === 'string' ? description.trim() : ''
+    const customerName = typeof custName === 'string' ? custName.trim() : ''
+    const customerContact = typeof custContact === 'string' ? custContact.trim() : ''
 
     if (isNewProduct !== true && isNewProduct !== false && isNewProduct !== 'true' && isNewProduct !== 'false') {
         return res.status(400).json({ message: 'isNewProduct must be true or false' })
@@ -37,6 +39,9 @@ export async function uploadDataController(req, res) {
     }
     if (!newProduct && (!salesperson || !descriptionText)) {
         return res.status(400).json({ message: 'salesPersonName and description are required' })
+    }
+    if (req.file && !Buffer.isBuffer(req.file.buffer)) {
+        return res.status(400).json({ message: 'The uploaded image is invalid' })
     }
 
     let stage = 'database_save'
@@ -55,7 +60,7 @@ export async function uploadDataController(req, res) {
         };
 
         let imageKitFile
-        if (newProduct) {
+        if (newProduct && req.file) {
             stage = 'imagekit_upload'
             imageKitFile = await saveImage({
                 buffer: req.file.buffer,
@@ -73,6 +78,8 @@ export async function uploadDataController(req, res) {
             salesPersonName: salesperson,
             exitCategory: newProduct ? "New Requirement" : category.content,
             description: descriptionText,
+            custName: newProduct ? customerName : '',
+            custContact: newProduct ? customerContact : '',
             imageUrl: imageKitFile?.url,
             imageKitFileId: imageKitFile?.fileId
         })
