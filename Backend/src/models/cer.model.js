@@ -22,7 +22,9 @@ const cerSchema = new mongoose.Schema({
     },
     salesPersonName: {
         type: String,
-        required: true
+        required: function () {
+            return !this.isNewProduct
+        }
     },
     exitCategory: {
         type: String,
@@ -30,9 +32,15 @@ const cerSchema = new mongoose.Schema({
     },
     description: {
         type: String,
-        required: true
+        required: function () {
+            return !this.isNewProduct
+        },
+        default: ''
     },
     imageUrl: {
+        type: String
+    },
+    imageKitFileId: {
         type: String
     },
     imageDriveFileId: {

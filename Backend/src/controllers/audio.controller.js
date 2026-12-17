@@ -1,9 +1,7 @@
 import cerModel from '../models/cer.model.js'
 import floorAccountModel from '../models/auth.model.js'
 import decideCat from '../service/ai.service.js'
-import { deleteImage, uploadImage } from '../service/saveImages.js'
-import { appendCerDataToSheet } from '../service/sheet.js'
-import config from '../config/config.js'
+import saveImage from '../service/imagekit.js'
 
 export async function uploadDataController(req, res) {
     const formFields = req.body ?? {}
@@ -25,6 +23,8 @@ export async function uploadDataController(req, res) {
     const fields = { ...jsonFields, ...formFields }
     const { isNewProduct, productCode, productName, salesPersonName, description } = fields
     const newProduct = isNewProduct === true || isNewProduct === 'true'
+    const salesperson = typeof salesPersonName === 'string' ? salesPersonName.trim() : ''
+    const descriptionText = typeof description === 'string' ? description.trim() : ''
 
     if (isNewProduct !== true && isNewProduct !== false && isNewProduct !== 'true' && isNewProduct !== 'false') {
         return res.status(400).json({ message: 'isNewProduct must be true or false' })
@@ -35,84 +35,59 @@ export async function uploadDataController(req, res) {
     if (!newProduct && (typeof productCode !== 'string' || !productCode.trim())) {
         return res.status(400).json({ message: 'productCode is required for an existing product' })
     }
-    if (typeof salesPersonName !== 'string' || !salesPersonName.trim() || typeof description !== 'string' || !description.trim()) {
+    if (!newProduct && (!salesperson || !descriptionText)) {
         return res.status(400).json({ message: 'salesPersonName and description are required' })
     }
-    if (newProduct && !req.file) {
-        return res.status(400).json({ message: 'An image is required for a new product' })
-    }
-    if (!config.GOOGLE_SHEET_ID) {
-        return res.status(503).json({ message: 'Google Sheets is not configured: set GOOGLE_SHEET_ID on the backend' })
-    }
 
-    let driveFile
-    let stage = 'category'
+    let stage = 'database_save'
     try {
         const floorAccount = await floorAccountModel.findById(req.floorAuth.sub)
         if (!floorAccount) {
             return res.status(401).json({ message: 'Floor account no longer exists; sign in again' })
         }
-        if (!floorAccount.staffList.includes(salesPersonName.trim())) {
+        if (salesperson && !floorAccount.staffList.includes(salesperson)) {
             return res.status(400).json({ message: 'salesPersonName must be selected from this floor\'s staff list' })
         }
 
         let category;
         if(!newProduct) {
-            category = await decideCat({ description: description.trim() })
+            category = await decideCat({ description: descriptionText })
         };
 
+        let imageKitFile
         if (newProduct) {
-            stage = 'google_drive_upload'
-            driveFile = await uploadImage(req.file)
+            stage = 'imagekit_upload'
+            imageKitFile = await saveImage({
+                buffer: req.file.buffer,
+                fileName: req.file.originalname
+            })
+            stage = 'database_save'
         }
 
-        stage = 'database_save'
         const data = await cerModel.create({
             date: new Date(),
             floor: floorAccount.floor,
             isNewProduct: newProduct,
             productCode: newProduct ? undefined : productCode.trim(),
             productName: newProduct ? productName.trim() : undefined,
-            salesPersonName: salesPersonName.trim(),
+            salesPersonName: salesperson,
             exitCategory: newProduct ? "New Requirement" : category.content,
-            description: description.trim(),
-            imageUrl: driveFile?.url,
-            imageDriveFileId: driveFile?.id
+            description: descriptionText,
+            imageUrl: imageKitFile?.url,
+            imageKitFileId: imageKitFile?.fileId
         })
 
-        try {
-            await appendCerDataToSheet(data)
-        } catch (sheetError) {
-            const details = sheetError.response?.data?.error?.message || sheetError.message
-            console.error('Database save succeeded but Google Sheets append failed:', details)
-            return res.status(502).json({
-                message: 'Entry was saved in the database, but Google Sheets append failed. Do not submit this entry again.',
-                databaseSaved: true,
-                sheetSaved: false,
-                data,
-                details
-            })
-        }
-
-        return res.status(201).json({ message: 'Data saved successfully', sheetSaved: true, data })
+        return res.status(201).json({ message: 'Data saved successfully', data })
     } catch (error) {
-        if (driveFile?.id) {
-            try {
-                await deleteImage(driveFile.id)
-            } catch (cleanupError) {
-                console.error('Could not remove orphaned Drive upload:', cleanupError.message)
-            }
-        }
-
         if (error.name === 'ValidationError' || error.name === 'CastError') {
             return res.status(400).json({ message: error.message })
         }
 
         const details = error.response?.data?.error?.message || error.message
         console.error(`Could not complete ${stage}:`, details)
-        return res.status(stage === 'google_drive_upload' ? 502 : 500).json({
-            message: stage === 'google_drive_upload'
-                ? 'Google Drive rejected the image upload'
+        return res.status(stage === 'imagekit_upload' ? 502 : 500).json({
+            message: stage === 'imagekit_upload'
+                ? 'Could not upload the image to ImageKit'
                 : 'Could not save the record',
             details
         })

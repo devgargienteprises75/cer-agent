@@ -228,7 +228,7 @@ export function requireFloorAuth(req, res, next) {
     try {
         const payload = jwt.verify(token, config.JWT_SECRET)
         if (payload.role !== 'floor' || !payload.sub) {
-            return res.status(401).json({ message: 'Invalid floor session' })
+            return res.status(401).json({ message: ' floor session' })
         }
 
         req.floorAuth = payload

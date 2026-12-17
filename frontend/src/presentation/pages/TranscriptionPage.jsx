@@ -42,8 +42,12 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
       setSaveError('Stop the recording before saving the entry.')
       return
     }
-    if (!transcript.trim()) {
+    if (!isNewProduct && !transcript.trim()) {
       setSaveError('Record a short description before saving.')
+      return
+    }
+    if (!isNewProduct && !salesPersonName.trim()) {
+      setSaveError('Choose a salesperson before saving.')
       return
     }
     if (isNewProduct && !image) {
@@ -54,8 +58,10 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
     const formData = new FormData()
     formData.append('isNewProduct', String(isNewProduct))
     formData.append(isNewProduct ? 'productName' : 'productCode', (isNewProduct ? productName : productCode).trim())
-    formData.append('salesPersonName', salesPersonName)
-    formData.append('description', transcript.trim())
+    if (!isNewProduct) {
+      formData.append('salesPersonName', salesPersonName)
+      formData.append('description', transcript.trim())
+    }
     if (isNewProduct && image) formData.append('image', image)
 
     setIsSaving(true)
@@ -90,7 +96,7 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
       <main className="workspace entry-workspace" id="home">
         <section className="intro">
           <div className="eyebrow"><span className="eyebrow-line" /> CUSTOMER EXIT RECORD</div>
-          <p>Choose a product and salesperson, then describe the visit in a few words.</p>
+          <p>{isNewProduct ? 'Enter the new product name and upload an image.' : 'Choose a product and salesperson, then describe the visit in a few words.'}</p>
         </section>
 
         <form className="entry-form" onSubmit={handleSubmit}>
@@ -105,9 +111,10 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
                 <button
                   className={`mode-switch ${isNewProduct ? 'mode-switch-on' : ''}`}
                   type="button"
-                  role="switch"
+                                                                                                                                                                                   role="switch"
                   aria-label="New product"
                   aria-checked={isNewProduct}
+                  disabled={phase !== 'idle' || isSaving}
                   onClick={() => {
                     const nextValue = !isNewProduct
                     setIsNewProduct(nextValue)
@@ -139,7 +146,7 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
             />
           </section>
 
-          <section className={`transcript-card ${phase === 'recording' ? 'is-recording' : ''}`} aria-label="Description recording">
+          {!isNewProduct && <section className={`transcript-card ${phase === 'recording' ? 'is-recording' : ''}`} aria-label="Description recording">
             <div className="card-header">
               <div className="card-title"><span className={`status-indicator status-${phase}`} /><div><h2>Description</h2><span className="status-label">{phase === 'recording' ? 'Listening now' : phase === 'connecting' ? 'Connecting to microphone' : phase === 'finalizing' ? 'Finishing the transcript' : 'Record a brief reason for the visit'}</span></div></div>
               <div className="recording-time"><span className="time-dot" />{formattedTime}</div>
@@ -150,17 +157,17 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
             </div>
 
             <div className="card-footer"><span>{words} {words === 1 ? 'word' : 'words'}</span><span className="footer-separator" /><span>{transcript.length} characters</span><div className="footer-actions"><button className="text-action" type="button" onClick={copyTranscript} disabled={!transcript}><Icon name="copy" size={15} /> <span>Copy</span></button><button className="text-action" type="button" onClick={clearTranscript} disabled={!transcript}><Icon name="trash" size={15} /> <span>Clear</span></button></div></div>
-          </section>
+          </section>}
 
-          <div className="entry-controls">
+          {!isNewProduct && <div className="entry-controls">
             {phase === 'recording'
               ? <button className="record-button stop-button" type="button" onClick={() => stopCapture()}><span className="button-icon"><Icon name="stop" size={15} /></span><span>Stop recording</span></button>
               : <button className="record-button" type="button" onClick={startCapture} disabled={phase === 'connecting' || phase === 'finalizing'}><span className="button-icon"><Icon name="mic" size={18} /></span><span>{phase === 'connecting' ? 'Connecting…' : phase === 'finalizing' ? 'Finalizing transcript…' : 'Record description'}</span></button>}
             <span className="secure-note"><span className="secure-check"><Icon name="check" size={11} /></span> Microphone access required</span>
-          </div>
+          </div>}
 
           <section className="entry-lower-fields">
-            <div className="form-field">
+            {!isNewProduct && <div className="form-field">
               <label className="field-label" htmlFor="sales-person">Salesperson</label>
               <select
                 id="sales-person"
@@ -173,7 +180,7 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
                 {staffList.map((name) => <option key={name} value={name}>{name}</option>)}
               </select>
               {staffList.length === 0 && <span className="field-hint">No staff are configured for this floor. Ask an admin to update the floor account.</span>}
-            </div>
+            </div>}
 
             {isNewProduct && (
               <div className="form-field image-field">
@@ -183,6 +190,7 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
                   className="entry-file-input"
                   type="file"
                   accept={imageTypes}
+                  required
                   onChange={(event) => setImage(event.target.files?.[0] ?? null)}
                 />
                 <span className="field-hint">JPEG, PNG, WebP, or GIF · up to 10 MB</span>
@@ -195,7 +203,7 @@ export default function TranscriptionPage({ createSocket, audio, account, onLogo
             {saveMessage && <span className="save-success">{saveMessage}</span>}
             {!saveError && !saveMessage && notice && <span>{notice}</span>}
           </div>
-          <button className="save-entry-button" type="submit" disabled={isSaving || phase !== 'idle' || staffList.length === 0}>
+          <button className="save-entry-button" type="submit" disabled={isSaving || phase !== 'idle' || (!isNewProduct && staffList.length === 0)}>
             {isSaving ? 'Saving entry…' : 'Save floor entry'}
             {!isSaving && <span aria-hidden="true">→</span>}
           </button>

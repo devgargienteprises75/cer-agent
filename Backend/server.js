@@ -8,6 +8,13 @@ const PORT = 8000;
 const server = createServer(app)
 
 attachTranscriptionWebSocket(server)
-connectToDb();
-
-server.listen(PORT)
+connectToDb()
+    .then(() => {
+        server.listen(PORT, () => {
+            console.log(`Server is running on port: ${PORT}`);
+        })
+    })
+    .catch(err => {
+        console.error(`Error while starting server: ${err.message}`);
+        process.exit(1);
+    });
